@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Observatorio Electoral · Tres de Febrero</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css">
+<link rel="stylesheet" href="estilos.css?v=1">
+</head>
+<body>
+
+<div class="marco">
+<header class="top">
+  <a class="marca" href="#mapa">
+    <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="13" fill="#fff"/><path d="M12 7l14 14-4 10-13-7z" fill="#b84a08"/><path d="M12 7l14 14-9 3z" fill="#f0a368"/></svg>
+    <span>Observatorio Electoral<small>Tres de Febrero</small></span>
+  </a>
+  <nav class="grupos" id="grupos" aria-label="Secciones">
+    <button type="button" data-g="mapa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13M15 6.5v13"/></svg>Mapa</button>
+    <button type="button" data-g="part"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.500-6s6.5 2 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.200.8 3.5 2.700 3.5 5.5"/></svg>Participación</button>
+    <button type="button" data-g="serie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 8-9M15 5h5v5"/></svg>Evolución</button>
+    <button type="button" data-g="sim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Simulador</button>
+  </nav>
+  <div class="acciones">
+    <button type="button" class="btn-top" id="btn-metodo">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M8 7h8M8 11h6"/></svg>
+      Metodología
+    </button>
+    <button type="button" class="btn-top lleno" id="btn-csv">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+      Exportar CSV
+    </button>
+  </div>
+</header>
+
+<div class="hero">
+  <div><h1 id="hero-tit">Observatorio Electoral</h1><p id="hero-sub"></p></div>
+  <div class="tabs" role="tablist" aria-label="Vistas">
+    <button type="button" class="tab" role="tab" aria-selected="true"  aria-controls="p-mapa"   id="t-mapa">Mapa y ranking</button>
+    <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-part"   id="t-part">Participación</button>
+    <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-padron" id="t-padron">Padrón</button>
+    <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-serie"  id="t-serie">Serie histórica</button>
+    <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-volat"  id="t-volat">Volatilidad</button>
+    <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-comp"   id="t-comp">Comparador</button>
+    <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-corte"  id="t-corte">Corte de boleta</button>
+    <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-sim"    id="t-sim">Simulador</button>
+  </div>
+</div>
+
+<div class="filtros" role="region" aria-label="Filtros">
+  <div class="campo"><label for="f-anio">Año</label><select id="f-anio"></select></div>
+  <div class="campo"><label for="f-tipo">Elección</label><select id="f-tipo"></select></div>
+  <div class="campo"><label for="f-cargo">Categoría</label><select id="f-cargo"></select></div>
+  <div class="campo"><label for="f-espacio">Fuerza</label><select id="f-espacio"></select></div>
+  <div class="campo"><label for="f-ref">Comparar con</label><select id="f-ref"></select></div>
+  <div class="filtro-contexto" id="filtro-contexto"></div>
+</div>
+
+<main id="vista-tablero">
+
+<section class="panel activo" id="p-mapa" role="tabpanel" aria-labelledby="t-mapa">
+  <div class="tablero">
+    <div class="col">
+      <div class="card vidrio">
+        <h2 id="k-nom"></h2><div class="nota">Porcentaje de los votos positivos</div>
+        <div class="grande" id="k-val"></div><div id="k-dif" class="nota" style="font-size:14px"></div>
+        <svg class="spark" id="spark" role="img" aria-label="Evolución de la fuerza en la misma categoría"></svg>
+      </div>
+      <div class="card crece"><h2>Cómo se repartió el voto</h2><div class="nota" id="reparto-nota"></div><div id="reparto"></div></div>
+    </div>
+    <div class="card card-mapa">
+      <div><h2 id="mapa-tit">Mapa por circuito</h2><div class="nota" id="mapa-nota"></div></div>
+        <div class="mapa-ctrl">
+  <div class="campo campo-seg" id="campo-modo">
+            <span class="lbl" id="lbl-modo">Modo de mapa</span>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-modo" id="f-modo">
+              <button type="button" role="radio" aria-checked="true"  data-modo="pct">% de la fuerza</button>
+              <button type="button" role="radio" aria-checked="false" data-modo="ganador">Ganador</button>
+              <button type="button" role="radio" aria-checked="false" data-modo="var">Variación</button>
+            </div>
+          </div>
+
+          <div class="campo campo-seg">
+            <span class="lbl" id="lbl-capa">Unidad</span>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-capa" id="f-capa">
+              <button type="button" role="radio" aria-checked="true" data-capa="circuitos">Circuitos</button>
+              <button type="button" role="radio" aria-checked="false" data-capa="localidades">Localidades</button>
+            </div>
+          </div>
+          <div class="campo campo-seg">
+            <span class="lbl" id="lbl-vista">Vista</span>
+            <div class="seg seg-vista" role="radiogroup" aria-labelledby="lbl-vista" id="f-vista">
+              <button type="button" role="radio" aria-checked="false" data-vista="2d">2D</button>
+              <button type="button" role="radio" aria-checked="true" data-vista="3d">3D</button>
+            </div>
+          </div>
+          <div class="campo campo-mini campo-censo" id="campo-censo" hidden>
+            <label for="f-censo">Indicador del Censo 2022</label>
+            <select id="f-censo"></select>
+            <button type="button" class="btn-capas" id="btn-voto">Volver al voto</button>
+          </div>
+          <div class="campo campo-mini" id="campo-color">
+            <label for="f-color">Colorear por</label>
+            <select id="f-color">
+              <option value="res">Resultado</option>
+              <option value="part">Participación</option>
+              <option value="bl">Voto en blanco</option>
+            </select>
+          </div>
+          <div class="capas-drop">
+            <button type="button" class="btn-capas" id="btn-capas" aria-expanded="false" aria-controls="capas-menu">Capas</button>
+            <div class="capas-menu" id="capas-menu" hidden>
+              <label><input type="checkbox" id="capa-limite" checked> Límite del partido</label>
+              <label><input type="checkbox" id="capa-censo"> Censo 2022</label>
+              <label class="prox"><input type="checkbox" disabled> RENABAP <span class="tag">Próximamente</span></label>
+            </div>
+          </div>
+        </div>
+      <div class="mapa-escena">
+        <div id="mapa" class="mapa-cont" role="application" aria-label="Mapa interactivo de Tres de Febrero. El ranking de abajo tiene los mismos datos."></div>
+        <div class="mapa-zoom" role="group" aria-label="Controles del mapa">
+          <button type="button" id="mapa-mas" aria-label="Acercar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button type="button" id="mapa-menos" aria-label="Alejar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <button type="button" id="mapa-reset" aria-label="Volver a la vista inicial" title="Volver a la vista inicial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        </div>
+        <p class="mapa-ayuda" id="mapa-ayuda"></p>
+        <div class="mapa-hover" id="mapa-hover" hidden></div>
+      </div>
+      <div class="mapa-pie" id="mapa-leyenda"></div>
+      <div class="ficha-corta" id="ficha-corta"></div>
+    </div>
+    <div class="col">
+      <div class="card destacada"><h2 id="dest-tit"></h2><p id="dest-txt"></p><button type="button" id="btn-ranking">Ver el ranking</button></div>
+      <div class="card crece"><h2>Participación</h2><div class="nota" id="col-nota"></div><div class="columnas" id="columnas"></div></div>
+    </div>
+  </div>
+  <div class="abajo">
+    <div class="card card-tabla" id="ranking-card">
+      <div class="card-head">
+        <div>
+          <h2 id="ranking-tit">Ranking de circuitos</h2>
+          <div class="nota" id="ranking-nota"></div>
+        </div>
+      </div>
+      <div class="tabla-wrap"><table class="tabla rank" id="ranking"></table></div>
+      <details class="detalle">
+        <summary>Ver todas las fuerzas</summary>
+        <div class="tabla-wrap"><table class="tabla" id="tabla-detalle"></table></div>
+      </details>
+    </div>
+    <div class="card" id="card-disp" hidden>
+      <h2>Censo y voto, circuito por circuito</h2>
+      <div class="nota" id="disp-nota"></div>
+      <svg id="disp" role="group"></svg>
+      <p class="vacio" id="disp-vacio" hidden></p>
+      <p class="nota">Son 8 zonas. El gráfico las ubica, pero no explica el voto ni dice cómo votó cada grupo social.</p>
+    </div>
+    <div class="card" id="card-puntos"><h2>Historial por circuito</h2><div class="nota" id="puntos-nota"></div><svg id="puntos" role="img" aria-label="Historial de la fuerza por circuito"></svg><div class="leyenda" id="puntos-leyenda"></div></div>
+  </div>
+</section>
+
+<section class="panel" id="p-part" role="tabpanel" aria-labelledby="t-part">
+  <p class="intro">Participación es votantes sobre electores; voto en blanco, blancos sobre votantes. Se calculan solo
+    sobre mesas escrutadas. Usa el año, la elección y la categoría de los filtros.</p>
+  <div class="barra-local">
+    <div class="campo"><label for="p-indicador">Indicador</label>
+      <select id="p-indicador"><option value="part">Participación</option><option value="bl">Voto en blanco</option></select>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h2 id="part-mapa-tit">Distribución territorial</h2>
+      <div class="nota" id="part-mapa-nota"></div>
+      <div id="part-mapa" class="mapa-cont"></div>
+      <div class="leyenda" id="part-mapa-leyenda"></div>
+    </div>
+    <div class="card">
+      <h2>De las PASO a las generales</h2>
+      <div class="nota" id="part-paso-nota"></div>
+      <div id="part-paso"></div>
+    </div>
+  </div>
+  <div class="card mt">
+    <h2 id="part-hist-tit">Serie por circuito</h2>
+    <div class="nota" id="part-hist-nota"></div>
+    <div class="tabla-wrap"><table class="tabla" id="part-hist"></table></div>
+  </div>
+</section>
+
+<section class="panel" id="p-corte" role="tabpanel" aria-labelledby="t-corte">
+  <p class="intro" id="corte-aviso"></p>
+  <div class="barra-local">
+    <div class="campo"><label for="corte-par">Comparación</label><select id="corte-par"></select></div>
+  </div>
+  <div class="card">
+    <h2 id="corte-tit">Intendente menos Presidente</h2>
+    <div class="nota" id="corte-nota"></div>
+    <div id="corte"></div>
+    <div class="leyenda" id="corte-leyenda"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-padron" role="tabpanel" aria-labelledby="t-padron">
+  <p class="intro">Cuántos electores tiene cada circuito y qué parte del padrón del partido representa. Sale de las
+    mesas del escrutinio provisorio (Diputado Nacional, sin mesas de extranjeros): si una mesa no llegó al archivo,
+    su padrón tampoco suma. Por eso se compara el peso relativo, que esa falta afecta mucho menos que al total.</p>
+  <div class="barra-local">
+    <div class="campo"><label for="padron-desde">Desde</label><select id="padron-desde"></select></div>
+    <div class="campo"><label for="padron-hasta">Hasta</label><select id="padron-hasta"></select></div>
+  </div>
+  <div class="kpis" id="padron-kpis"></div>
+  <div class="grid2">
+    <div class="card">
+      <h2>Quién ganó y quién perdió peso</h2>
+      <div class="nota" id="padron-peso-nota"></div>
+      <div id="padron-peso"></div>
+      <div class="leyenda" id="padron-peso-leyenda"></div>
+    </div>
+    <div class="card">
+      <h2>Crecimiento del padrón</h2>
+      <div class="nota" id="padron-crec-nota"></div>
+      <div id="padron-crec"></div>
+    </div>
+  </div>
+  <div class="card mt">
+    <h2>Electores por circuito</h2>
+    <div class="nota" id="padron-tabla-nota"></div>
+    <div class="tabla-wrap"><table class="tabla" id="padron-tabla"></table></div>
+  </div>
+</section>
+
+<section class="panel" id="p-serie" role="tabpanel" aria-labelledby="t-serie">
+  <div class="card">
+    <h2>Evolución por circuito</h2>
+    <div class="nota" id="serie-nota"></div>
+    <div id="serie"></div>
+    <div class="leyenda" id="serie-leyenda"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-volat" role="tabpanel" aria-labelledby="t-volat">
+  <p class="intro">El desvío estándar del porcentaje de una fuerza a lo largo de las elecciones. Un circuito con
+    desvío alto es territorio en disputa, donde una campaña puede mover resultados; uno con desvío bajo es un
+    bastión, donde el esfuerzo rinde poco, gane quien gane.</p>
+  <div class="grid2">
+    <div class="card">
+      <h2>Volatilidad por circuito</h2>
+      <div class="nota" id="volat-nota"></div>
+      <div id="volat"></div>
+    </div>
+    <div class="card">
+      <h2>Rango histórico</h2>
+      <div class="nota">Mínimo, máximo y promedio de cada circuito. Barra larga, más movimiento.</div>
+      <div id="rango"></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="p-comp" role="tabpanel" aria-labelledby="t-comp">
+  <div class="card">
+    <h2>Comparar dos elecciones</h2>
+    <div class="nota">Diferencia en puntos porcentuales de la fuerza elegida entre dos fechas, por circuito.</div>
+    <div class="barra-local">
+      <div class="campo"><label for="c-desde">Desde</label><select id="c-desde"></select></div>
+      <div class="campo"><label for="c-hasta">Hasta</label><select id="c-hasta"></select></div>
+      <div class="campo"><label for="c-cargo">Categoría</label><select id="c-cargo"></select></div>
+    </div>
+    <div id="comp"></div>
+    <div class="leyenda" id="comp-leyenda"></div>
+  </div>
+</section>
+
+<section class="panel" id="p-sim" role="tabpanel" aria-labelledby="t-sim">
+  <div class="barra-local">
+    <div class="campo campo-seg">
+      <span class="lbl" id="lbl-sim-modo">Tipo de simulación</span>
+      <div class="seg" role="radiogroup" aria-labelledby="lbl-sim-modo" id="sim-modo">
+        <button type="button" role="radio" aria-checked="true"  data-simmodo="esc">Escenarios de unidad</button>
+        <button type="button" role="radio" aria-checked="false" data-simmodo="cla">Ajuste por fuerza</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="sim-esc">
+    <p class="intro" id="esc-intro">Elegí si cada bando va unido o dividido y movés el reparto de votos en cada circuito.
+      El total de cada bando es el de la elección base; lo que cambia es cuántos candidatos se lo reparten.
+      No es una predicción: es aritmética sobre un resultado pasado.</p>
+    <div class="grid2">
+      <div class="card">
+        <h2>Armar el escenario</h2>
+        <div class="nota" id="esc-nota"></div>
+        <div class="esc-bandos" id="esc-bandos"></div>
+        <div id="esc-controles"></div>
+      </div>
+      <div class="card sim-pegado">
+        <h2>Quién gana en cada circuito</h2>
+        <div class="nota">Tocá un circuito para ir a su control.</div>
+        <div class="sim-res">
+          <div>
+            <div class="mapa-sim" id="esc-mapa"></div>
+            <div class="leyenda" id="esc-mapa-ley"></div>
+          </div>
+          <div id="esc-salida"></div>
+        </div>
+      </div>
+    </div>
+    <div class="grid2 bloque sim-tablas">
+      <div class="card"><h2>Resultado por circuito</h2><div id="esc-tab1"></div></div>
+      <div class="card"><h2>Los cuatro escenarios, con estos repartos</h2><div id="esc-tab2"></div></div>
+    </div>
+  </div>
+
+  <div id="sim-cla" hidden>
+    <p class="intro" id="aviso-sim">Movés cada circuito los puntos que quieras y el total del partido se recalcula
+      ponderando por el padrón de cada uno. No es una predicción: es aritmética sobre un resultado pasado.</p>
+    <div class="grid2">
+      <div class="card">
+        <h2>Ajustar por circuito</h2>
+        <div class="nota" id="sim-nota"></div>
+        <div id="sim-controles"></div>
+      </div>
+      <div class="card sim-pegado">
+        <h2>Cómo queda cada circuito</h2>
+        <div class="nota">Tocá un circuito para ir a su control.</div>
+        <div class="sim-res">
+          <div>
+            <div class="mapa-sim" id="sim-mapa"></div>
+            <div class="leyenda" id="sim-mapa-ley"></div>
+          </div>
+          <div id="sim-salida"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="card bloque" id="ref-mapa" aria-labelledby="ref-tit" hidden>
+  <div class="ref-cab">
+    <div>
+      <h2 id="ref-tit">Dónde queda cada circuito</h2>
+      <div class="nota" id="ref-nota"></div>
+    </div>
+  </div>
+  <div class="ref-cuerpo">
+    <div class="mapa-sim mapa-ref" id="ref-svg"></div>
+    <ul class="ref-lista" id="ref-lista"></ul>
+  </div>
+</section>
+
+<p class="fuente" id="fuente"></p>
+</main>
+
+<main class="vista-territorio" id="vista-territorio" hidden>
+  <div class="territorio-barra">
+    <button type="button" class="btn" id="btn-volver">Volver al mapa</button>
+    <p class="nota" id="territorio-aviso"></p>
+  </div>
+  <div id="territorio-cuerpo"></div>
+  <p class="fuente" id="territorio-fuente"></p>
+</main>
+
+</div>
+
+<dialog id="metodo" aria-labelledby="metodo-tit">
+  <div class="dlg-head">
+    <h2 id="metodo-tit">Metodología</h2>
+    <button type="button" class="dlg-cerrar" id="metodo-cerrar" aria-label="Cerrar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="dlg-cuerpo">
+    <h3>Cómo leer este tablero</h3>
+    <p id="aviso-lectura">La unidad es el circuito electoral, no la localidad.</p>
+    <h3>Notas</h3>
+    <ol>
+      <li><strong>Fuente:</strong> escrutinio <em>provisorio</em> de la Dirección Nacional Electoral (CC BY 4.0), no el
+        definitivo. La cobertura va de 95,7&nbsp;% (2019) a 99,2&nbsp;% (2011), por eso todo se expresa en porcentajes y
+        no en valores absolutos. Cartografía: circuitos electorales de la Provincia de Buenos Aires, datos.gba.gob.ar
+        (CC BY 4.0); localidades y límite del partido, geoportal público de Tres de Febrero.</li>
+      <li><strong>Proyecto personal.</strong> No es un producto de la Municipalidad de Tres de Febrero. Usa solo datos
+        públicos y no muestra nada por debajo del circuito electoral.</li>
+      <li><strong>Circuito no es localidad.</strong> La composición sale de la localidad declarada del local de votación
+        en 2025 (DINE), ponderada por electores de mesa. Un circuito puede mezclar varias localidades, y el local no
+        siempre está en el barrio de quien vota. Remedios de Escalada no figura nunca en la fuente: ocupa cerca de un
+        tercio de la superficie del circuito 394 y sus electores aparecen en otras localidades de ese circuito. Los
+        resultados electorales siguen siendo de circuito: una localidad no tiene escrutinio propio.</li>
+      <li><strong>Perfil social: INDEC, Censo 2022.</strong> INDEC publica el Censo por radio censal, y los radios no
+        coinciden con los circuitos. Los que quedan cortados por un límite se repartieron según la superficie, como si
+        la gente viviera pareja adentro: los valores son estimaciones, no conteos. Es un solo censo, así que no muestra
+        evolución, aunque el voto con el que se compara cambie con los filtros. No hay datos por localidad ni por debajo
+        del circuito. El valor del partido es el promedio de los circuitos según su población o sus hogares.</li>
+      <li><strong>El perfil de una zona no dice cómo votó cada grupo social.</strong> Que en un circuito haya más
+        personas mayores y más votos de una fuerza no significa que esas personas la hayan votado. Son 8 circuitos:
+        alcanzan para describir zonas, no para explicar ni predecir el voto. En 2025 los datos no traen a Juntos por
+        separado, y por eso no aparece en ese cruce.</li>
+      <li><strong>Simulador.</strong> Los datos no separan líneas internas del peronismo en una elección general. «Lista A»
+        y «Lista B» son nombres genéricos para repartir ese voto, no candidatos reales.</li>
+      <li><strong>Participación sobre mesas escrutadas.</strong> El provisorio incluye mesas con su padrón pero sin votos
+        (no escrutadas, o de extranjeros en categorías nacionales). Esas mesas quedan fuera del cálculo; contarlas
+        bajaba la participación de las PASO entre 1 y 4 puntos en promedio, salvo en 2021.</li>
+      <li><strong>Comparar con.</strong> La variación usa la misma categoría en el año elegido, en el mismo tipo de
+        elección si existe y si no en las generales. Si la categoría no se votó ese año, se muestra s/d.</li>
+      <li><strong>PASO y generales no son comparables sin más:</strong> en las PASO el electorado de un mismo espacio se
+        reparte entre precandidatos.</li>
+      <li><strong>La clasificación de fuerzas es discutible.</strong> Agrupar partidos en espacios («peronismo»,
+        «juntos», «libertario») implica juicios que otro analista podría hacer distinto. El diccionario usado es
+        editable y está en el repositorio del proyecto.</li>
+      <li><strong>Volatilidad:</strong> desvío estándar del porcentaje de la fuerza en la categoría elegida, elecciones
+        generales. Alta, media y baja son tercios entre los circuitos: comparan circuitos entre sí, no contra un umbral fijo.</li>
+      <li id="nota-circuitos"><strong>Los códigos de circuito</strong> se comparan a lo largo de la serie solo cuando el
+        mismo código aparece en cada elección.</li>
+      <li><strong>Provincia 2025.</strong> La elección provincial de 2025 se votó aparte y su resultado por mesa ya no está
+        disponible en línea. De ese año solo hay Diputado Nacional.</li>
+    </ol>
+  </div>
+</dialog>
+
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+
+<script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
+<script src="datos.js?v=1"></script>
+<script src="localidades.js"></script>
+<script src="territorio.js"></script>
+<script src="corredores.js"></script>
+<script src="mapa.js?v=1"></script>
+<script src="graficos.js?v=1"></script>
+<script src="censo.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
