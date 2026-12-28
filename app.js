@@ -685,7 +685,7 @@ function calcularSim() {
 // ---------------------------------------------------------------- simulador: escenarios de unidad
 const ESC = { per: 'uni', der: 'uni', shP: {}, shD: {}, perdida: 0 };
 const BANDOS = {
-  per: { nombre: 'Peronismo', uni: 'Peronismo unido', a: 'Lista A', b: 'Lista B', ca: '#0070a0', cb: '#1f9470', cu: '#0070a0' },
+  per: { nombre: 'Peronismo', uni: 'Peronismo unido', a: 'Debandi', b: 'Joffre', ca: '#0070a0', cb: '#1f9470', cu: '#0070a0' },
   der: { nombre: 'Derecha', uni: 'LLA + PRO unidos', a: 'La Libertad Avanza', b: 'PRO', ac: 'LLA', ca: '#8a4f9e', cb: '#d99a00', cu: '#8a4f9e' },
 };
 function reiniciarSim() { ajustes = {}; ESC.shP = {}; ESC.shD = {}; }
