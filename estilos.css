@@ -195,7 +195,7 @@ td.loc{stroke:none}
 #p-volat>.card:first-child{margin-bottom:var(--sp-5)}
 .puente td small{display:block;font-size:13px;font-weight:400;color:var(--ink-2)}.puente td .lb small{color:var(--ink-3)}.puente th{white-space:normal;vertical-align:bottom}
 .puente-lect{margin:14px 0 0;padding-left:18px;font-size:14px;color:var(--ink-2);max-width:90ch}.puente-lect li+li{margin-top:4px}
-.sept-tit{font-size:16px;margin-top:var(--sp-5)}.sept{max-width:760px}.sept+*{margin-top:8px}
+.sept-tit{font-size:16px;margin-top:var(--sp-5)}.sept{max-width:860px}.sept td>span{display:block;font-weight:400}.sept td>.gana{font-weight:600}.sept-ref{display:none;margin:10px 0 0;font-size:13px}.sept-ref .dot+.dot,.sept-ref .dot:last-of-type{margin-left:14px}
 .ganadores .gan{display:inline-flex;align-items:center}.ganadores td small{display:block;font-size:13px;color:var(--ink-3);padding-left:17px}.ganadores td .lb small{padding-left:0}.ganadores th:first-child{min-width:150px}
 .rank td.vol small{display:block;font-size:12px;color:var(--ink-2);white-space:nowrap;margin-top:2px}
 #ranking th,#ranking td{padding-inline:6px}#ranking td:first-child{padding-left:14px}#ranking td:last-child{padding-right:12px}
@@ -299,8 +299,9 @@ svg{max-width:100%}
   .ficha-corta{grid-template-columns:repeat(3,minmax(0,1fr))}.ficha-corta>:first-child,.ficha-corta>.btn{grid-column:1/-1}
   .fila-c .vl .gano{display:block}.fila-c .vl .gano::before{content:none}
   .fila-c{grid-template-columns:58px minmax(0,1fr) auto;gap:8px}.fila-c .lb small{display:none}
-  .puente :is(th,td):first-child{position:sticky;left:0;z-index:1}.puente th:first-child{background:var(--surface)}.puente td .lb small{display:none}
-  .puente td:first-child{white-space:normal}.sept{font-size:13px}.sept :is(th,td){padding-inline:5px;white-space:normal}.sept th{font-size:12px}
+  .puente :is(th,td):first-child{position:sticky;left:0;z-index:1}.puente th:first-child{background:var(--surface)}:is(.puente,.sept) td .lb small{display:none}
+  .puente td:first-child{white-space:normal}.sept{font-size:13px}.sept :is(th,td){padding-inline:5px;white-space:normal}.sept th{font-size:12px}.sept td>span{white-space:nowrap}.sept .nom{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .sept .dot{margin-right:5px}.sept-ref{display:block}
   .ficha-grid,.kpis{grid-template-columns:1fr 1fr}.card .kpis{grid-template-columns:1fr!important}
   .mapa-ctrl .campo-censo{flex-wrap:wrap;width:100%}.campo-censo select{flex:1 1 100%;min-width:0}
   .perfil-fila{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}.perfil-pista{grid-column:1/-1;grid-row:2}.pf-dif{grid-column:1/-1}

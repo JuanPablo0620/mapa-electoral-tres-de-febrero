@@ -214,7 +214,19 @@ function pintarSuma() {
     : 'Es una suma nuestra para leer la serie, no una alianza. La excepción es 2025, cuando compartieron lista y los datos no los separan.'
       + (conSuma() ? '' : ` Elegiste ${NOM[S.espacio]}, así que solo cambia la tabla de ganadores.`);
 }
-// De 2023 a 2025: siempre Diputado Nacional, la única categoría de 2025 por circuito. No depende de los filtros.
+// Provincial del 7/9/2025, votos por circuito: [LLA, Fuerza Patria, FIT, otros]. Copia de la publicación de la
+// Provincia (datos_csv/provincial_2025_09_3f.csv), hoy dada de baja.
+const SEPT = {
+  '389': { sen: [4467, 3411, 498, 713], con: [4396, 3342, 527, 692] },
+  '390': { sen: [6026, 4532, 629, 828], con: [5902, 4423, 669, 999] },
+  '391': { sen: [24360, 20540, 2574, 2953], con: [23964, 19811, 2744, 4304] },
+  '392': { sen: [2904, 3011, 314, 836], con: [2841, 2948, 322, 610] },
+  '393': { sen: [13466, 13773, 1598, 2215], con: [13339, 13535, 1655, 2540] },
+  '394': { sen: [14975, 17033, 1497, 2048], con: [14810, 16615, 1592, 2742] },
+  '394A': { sen: [5371, 2601, 562, 724], con: [5274, 2559, 609, 798] },
+  '395': { sen: [12880, 12177, 998, 1633], con: [12712, 11949, 1054, 1986] },
+};
+// De 2023 a 2025: siempre Diputado Nacional, la única categoría que se votó en los dos años. No depende de los filtros.
 function pintarPuente() {
   const cont = $('#puente');
   if (cont.firstChild) return;
@@ -233,12 +245,15 @@ function pintarPuente() {
     el('tbody', {}, el('tr', { class: 'total' }, el('td', { text: 'Todo el partido' }), celdas(ta, tb)),
       filas.map(f => el('tr', {}, el('td', {}, etiquetaFila(f.ci)), celdas(f.a, f.b)))))));
   $('#puente-nota').textContent = `Diputado Nacional, generales; no cambia con los filtros. Juntos y Libertario sumaban ${fmt(ta.d)} % en 2023 y su lista conjunta sacó ${fmt(tb.d)} % en 2025. Esa baja se parece a lo que subieron las otras listas, no el peronismo. Ordenado por la baja más grande.`;
-  // Septiembre: escrutinio definitivo de la Junta Electoral, distrito 118. Solo existe para todo el partido.
-  const pc = v => fmt(v) + ' %';
-  [['La Libertad Avanza', 46.48, 45.76, tb.d], ['Peronismo (Fuerza Patria)', 42.23, 41.19, tb.p], ['Otras listas', 100 - 46.48 - 42.23, 100 - 45.76 - 41.19, tb.o]]
-    .forEach(([n, ...v]) => $('#sept').appendChild(el('tr', {}, el('td', { text: n }), v.map(x => el('td', { text: pc(x) })))));
-  const v = totalesEsp(fb).votos.libertario;
-  $('#sept').appendChild(el('tr', {}, el('td', { text: 'Votos de La Libertad Avanza' }), [85665, 84425, v].map(x => el('td', { text: fmtN(x) }))));
+  const dos = (l, p, marca) => el('td', {}, [['LLA', l, l > p, 'libertario'], ['Peronismo', p, p > l, 'peronismo']].map(([n, v, gana, k]) =>
+    el('span', { class: gana ? 'gana' : null }, el('i', { class: 'dot', style: 'background:' + color(k) }), el('span', { class: 'nom', text: n + ' ' }), `${fmt(v)} %${marca || ''}`)));
+  const sept = $('#sept'), pct = v => { const s = v.reduce((a, x) => a + x, 0); return [100 * v[0] / s, 100 * v[1] / s]; };
+  // Total del partido: escrutinio definitivo de la Junta Electoral, distrito 118.
+  sept.appendChild(el('tr', { class: 'total' }, el('td', { text: 'Todo el partido' }), dos(46.48, 42.23), dos(45.76, 41.19), dos(tb.d, tb.p)));
+  circuitos.forEach(ci => {
+    const o = fb.find(f => f.ci === ci).sp;
+    sept.appendChild(el('tr', {}, el('td', {}, etiquetaFila(ci)), dos(...pct(SEPT[ci].sen), ci === '392' ? ' *' : ''), dos(...pct(SEPT[ci].con)), dos(o.libertario, o.peronismo)));
+  });
 }
 function pintarVolat() {
   pintarPuente(); pintarSuma(); pintarGanadores();

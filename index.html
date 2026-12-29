@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css">
-<link rel="stylesheet" href="estilos.css?v=4">
+<link rel="stylesheet" href="estilos.css?v=5">
 </head>
 <body>
 
@@ -254,18 +254,23 @@
       <li><strong>Los puntos no siguen a las personas:</strong> los porcentajes son sobre votos positivos y además votó
         menos gente. No se puede saber qué hizo cada votante.</li>
     </ul>
-    <h3 class="sept-tit">Septiembre de 2025: el dato que falta por circuito</h3>
-    <p class="nota">En la elección provincial, La Libertad Avanza llevó a Diego Valenzuela al frente de la lista de
-      senadores de la sección. El resultado oficial está solo para todo el partido.</p>
+    <h3 class="sept-tit">Septiembre y octubre de 2025</h3>
+    <p class="nota">En septiembre se votaron senadores provinciales, con Diego Valenzuela al frente de la lista de
+      La Libertad Avanza (LLA), y concejales. En octubre, diputados nacionales. En cada circuito ganó la misma fuerza
+      las tres veces, y de septiembre a octubre LLA y el peronismo bajaron en los 8. En negrita, quién ganó.</p>
+    <p class="sept-ref" aria-hidden="true"><i class="dot" style="background:var(--libertario)"></i>LLA
+      <i class="dot" style="background:var(--peronismo)"></i>Peronismo</p>
     <div class="tabla-wrap"><table class="tabla sept">
-      <thead><tr><th scope="col">Todo el partido</th><th scope="col">Senadores<br>7 de septiembre</th>
-        <th scope="col">Concejales<br>7 de septiembre</th><th scope="col">Diputados nac.<br>26 de octubre</th></tr></thead>
+      <thead><tr><th scope="col">Circuito</th><th scope="col">Senadores<br>7 de septiembre</th>
+        <th scope="col">Concejales<br>7 de septiembre</th><th scope="col">Diputados<br>26 de octubre</th></tr></thead>
       <tbody id="sept"></tbody>
     </table></div>
-    <p class="nota">Septiembre:
+    <p class="nota">* En el 392, las otras listas tienen muchos más votos para senadores que para concejales, al revés que
+      en casi todos los demás. Tomá ese porcentaje con cuidado.</p>
+    <p class="nota">Septiembre por circuito: resultados que publicó la Provincia, guardados antes de que diera de baja el
+      sitio. Cubren cerca del 99&nbsp;% de los votos positivos y no traen participación. Septiembre, todo el partido:
       <a href="https://www.juntaelectoral.gba.gov.ar/escrutinio-definitivo-2025/distrito_118.html" target="_blank" rel="noopener">escrutinio
-      definitivo de la Junta Electoral bonaerense</a>. Octubre: provisorio de la Dirección Nacional Electoral. La
-      participación no se compara: el padrón provincial es más grande (314.443 electores contra 284.279 del nacional).</p>
+      definitivo de la Junta Electoral</a>. Octubre: provisorio de la Dirección Nacional Electoral.</p>
   </div>
   <p class="intro">Cuánto subió o bajó el porcentaje de una fuerza en cada circuito, medido con el desvío estándar.
     <strong>No dice si el circuito cambia de ganador:</strong> una fuerza puede ganar siempre y aun así variar mucho.
@@ -458,8 +463,9 @@
       <li id="nota-circuitos"><strong>Los códigos de circuito</strong> se comparan a lo largo de la serie solo cuando el
         mismo código aparece en cada elección.</li>
       <li><strong>Provincia 2025.</strong> La elección provincial de 2025 se votó aparte y su resultado por mesa ya no está
-        disponible en línea. Por circuito, de ese año solo hay Diputado Nacional. El total del partido sale del
-        escrutinio definitivo de la Junta Electoral y se muestra aparte, en «Cuánto varió».</li>
+        disponible en línea. Senadores y concejales por circuito salen de una copia guardada antes de esa baja: cubre cerca del 99&nbsp;% de
+        los votos positivos y junta las listas chicas en «otros». Se muestra aparte, en «Cuánto varió», y no entra en los
+        filtros ni en el resto de los cálculos.</li>
       <li><strong>De 2023 a 2025.</strong> Compara siempre Diputado Nacional, generales, sin importar los filtros.
         «Otras listas» es todo lo que no es peronismo, Juntos ni Libertario: incluye listas chicas de 2025 que no
         están clasificadas en ninguna fuerza.</li>
@@ -475,7 +481,7 @@
 <script src="territorio.js"></script>
 <script src="corredores.js"></script>
 <script src="mapa.js?v=2"></script>
-<script src="graficos.js?v=4"></script>
+<script src="graficos.js?v=5"></script>
 <script src="censo.js?v=1"></script>
 <script src="app.js?v=4"></script>
 </body>
