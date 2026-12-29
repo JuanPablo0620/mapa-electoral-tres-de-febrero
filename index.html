@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css">
-<link rel="stylesheet" href="estilos.css?v=1">
+<link rel="stylesheet" href="estilos.css?v=4">
 </head>
 <body>
 
@@ -43,7 +43,7 @@
     <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-part"   id="t-part">Participación</button>
     <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-padron" id="t-padron">Padrón</button>
     <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-serie"  id="t-serie">Serie histórica</button>
-    <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-volat"  id="t-volat">Volatilidad</button>
+    <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-volat"  id="t-volat">Cuánto varió</button>
     <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-comp"   id="t-comp">Comparador</button>
     <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-corte"  id="t-corte">Corte de boleta</button>
     <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="p-sim"    id="t-sim">Simulador</button>
@@ -242,12 +242,43 @@
 </section>
 
 <section class="panel" id="p-volat" role="tabpanel" aria-labelledby="t-volat">
-  <p class="intro">El desvío estándar del porcentaje de una fuerza a lo largo de las elecciones. Un circuito con
-    desvío alto es territorio en disputa, donde una campaña puede mover resultados; uno con desvío bajo es un
-    bastión, donde el esfuerzo rinde poco, gane quien gane.</p>
+  <div class="card">
+    <h2>De 2023 a 2025</h2>
+    <p class="nota" id="puente-nota"></p>
+    <div id="puente"></div>
+    <ul class="puente-lect">
+      <li><strong>Por qué sumados:</strong> en 2025 el PRO y La Libertad Avanza fueron en la misma lista. Compararla
+        solo con Juntos haría parecer que ese espacio creció.</li>
+      <li><strong>Había más para elegir:</strong> en 2023 llegaron a la general 4 listas; en 2025 compitieron 15.
+        Una parte de Juntos fue por afuera, como la Coalición Cívica.</li>
+      <li><strong>Los puntos no siguen a las personas:</strong> los porcentajes son sobre votos positivos y además votó
+        menos gente. No se puede saber qué hizo cada votante.</li>
+    </ul>
+    <h3 class="sept-tit">Septiembre de 2025: el dato que falta por circuito</h3>
+    <p class="nota">En la elección provincial, La Libertad Avanza llevó a Diego Valenzuela al frente de la lista de
+      senadores de la sección. El resultado oficial está solo para todo el partido.</p>
+    <div class="tabla-wrap"><table class="tabla sept">
+      <thead><tr><th scope="col">Todo el partido</th><th scope="col">Senadores<br>7 de septiembre</th>
+        <th scope="col">Concejales<br>7 de septiembre</th><th scope="col">Diputados nac.<br>26 de octubre</th></tr></thead>
+      <tbody id="sept"></tbody>
+    </table></div>
+    <p class="nota">Septiembre:
+      <a href="https://www.juntaelectoral.gba.gov.ar/escrutinio-definitivo-2025/distrito_118.html" target="_blank" rel="noopener">escrutinio
+      definitivo de la Junta Electoral bonaerense</a>. Octubre: provisorio de la Dirección Nacional Electoral. La
+      participación no se compara: el padrón provincial es más grande (314.443 electores contra 284.279 del nacional).</p>
+  </div>
+  <p class="intro">Cuánto subió o bajó el porcentaje de una fuerza en cada circuito, medido con el desvío estándar.
+    <strong>No dice si el circuito cambia de ganador:</strong> una fuerza puede ganar siempre y aun así variar mucho.
+    Eso se ve abajo, en «Quién ganó en cada elección». Un desvío alto puede ser ida y vuelta, o una suba o caída
+    sostenida: para distinguirlos, miralo junto con el cambio.</p>
+  <div class="card suma-barra">
+    <strong>Juntos y Libertario</strong>
+    <div id="suma-sel"></div>
+    <span class="nota" id="suma-nota" aria-live="polite"></span>
+  </div>
   <div class="grid2">
     <div class="card">
-      <h2>Volatilidad por circuito</h2>
+      <h2>Cuánto varió la fuerza</h2>
       <div class="nota" id="volat-nota"></div>
       <div id="volat"></div>
     </div>
@@ -256,6 +287,11 @@
       <div class="nota">Mínimo, máximo y promedio de cada circuito. Barra larga, más movimiento.</div>
       <div id="rango"></div>
     </div>
+  </div>
+  <div class="card">
+    <h2>Quién ganó en cada elección</h2>
+    <div class="nota" id="ganadores-nota"></div>
+    <div id="ganadores"></div>
   </div>
 </section>
 
@@ -403,18 +439,30 @@
         (no escrutadas, o de extranjeros en categorías nacionales). Esas mesas quedan fuera del cálculo; contarlas
         bajaba la participación de las PASO entre 1 y 4 puntos en promedio, salvo en 2021.</li>
       <li><strong>Comparar con.</strong> La variación usa la misma categoría en el año elegido, en el mismo tipo de
-        elección si existe y si no en las generales. Si la categoría no se votó ese año, se muestra s/d.</li>
+        elección si existe y si no en las generales. Si la categoría no se votó ese año, o la fuerza no tiene
+        datos en alguna de las dos elecciones, se muestra s/d.</li>
       <li><strong>PASO y generales no son comparables sin más:</strong> en las PASO el electorado de un mismo espacio se
         reparte entre precandidatos.</li>
       <li><strong>La clasificación de fuerzas es discutible.</strong> Agrupar partidos en espacios («peronismo»,
         «juntos», «libertario») implica juicios que otro analista podría hacer distinto. El diccionario usado es
         editable y está en el repositorio del proyecto.</li>
-      <li><strong>Volatilidad:</strong> desvío estándar del porcentaje de la fuerza en la categoría elegida, elecciones
-        generales. Alta, media y baja son tercios entre los circuitos: comparan circuitos entre sí, no contra un umbral fijo.</li>
+      <li><strong>Cuánto varió la fuerza:</strong> desvío estándar del porcentaje de la fuerza en la categoría elegida, elecciones
+        generales. Alta, media y baja son tercios entre los circuitos: comparan circuitos entre sí, no contra un umbral fijo.
+        Los años en que la fuerza no tiene datos se excluyen, no cuentan como 0, y hacen falta al menos tres elecciones
+        con datos. Un desvío alto puede ser crecimiento sostenido y no idas y vueltas: por eso se lee junto con el
+        cambio, que es el último porcentaje menos el primero. No mide si el circuito cambia de ganador: eso está en la
+        tabla «Quién ganó en cada elección».</li>
+      <li><strong>Juntos y Libertario sumados.</strong> Es una suma nuestra para leer la serie, no una alianza, salvo en
+        2025, cuando compartieron lista. En los años en que solo una de las dos tiene datos, cuenta esa. Que la suma se
+        mantenga no prueba que los mismos votantes hayan pasado de una a la otra.</li>
       <li id="nota-circuitos"><strong>Los códigos de circuito</strong> se comparan a lo largo de la serie solo cuando el
         mismo código aparece en cada elección.</li>
       <li><strong>Provincia 2025.</strong> La elección provincial de 2025 se votó aparte y su resultado por mesa ya no está
-        disponible en línea. De ese año solo hay Diputado Nacional.</li>
+        disponible en línea. Por circuito, de ese año solo hay Diputado Nacional. El total del partido sale del
+        escrutinio definitivo de la Junta Electoral y se muestra aparte, en «Cuánto varió».</li>
+      <li><strong>De 2023 a 2025.</strong> Compara siempre Diputado Nacional, generales, sin importar los filtros.
+        «Otras listas» es todo lo que no es peronismo, Juntos ni Libertario: incluye listas chicas de 2025 que no
+        están clasificadas en ninguna fuerza.</li>
     </ol>
   </div>
 </dialog>
@@ -426,9 +474,9 @@
 <script src="localidades.js"></script>
 <script src="territorio.js"></script>
 <script src="corredores.js"></script>
-<script src="mapa.js?v=1"></script>
-<script src="graficos.js?v=1"></script>
+<script src="mapa.js?v=2"></script>
+<script src="graficos.js?v=4"></script>
 <script src="censo.js?v=1"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

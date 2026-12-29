@@ -113,7 +113,7 @@
     if (!ci || !porCirc[ci]) return { ci, valor: null, ganador: null, dif: null };
     const f = porCirc[ci];
     const ref = porRef[ci];
-    const dif = ref ? (f.sp[s.espacio] || 0) - (ref.sp[s.espacio] || 0) : null;
+    const dif = difFuerza(f.sp, ref?.sp);
     if (s.colorPor !== 'res') return { ci, valor: f[s.colorPor] ?? null, ganador: ganadorDe(f.sp)[0], dif, fila: f };
     if (s.modo === 'ganador') return { ci, valor: ganadorDe(f.sp)[1], ganador: ganadorDe(f.sp)[0], dif, fila: f };
     if (s.modo === 'var') return { ci, valor: dif, ganador: ganadorDe(f.sp)[0], dif, fila: f };

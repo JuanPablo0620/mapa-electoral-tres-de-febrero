@@ -159,39 +159,122 @@ function pintarSerie() {
   cont.appendChild(el('div', { class: 'tabla-wrap' }, t));
 }
 
-// ---------------------------------------------------------------- volatilidad
+// ---------------------------------------------------------------- cuánto varió
 const listaAnios = as => as.length > 1 ? as.slice(0, -1).join(', ') + ' y ' + as.at(-1) : String(as[0] ?? '');
+// Valor de la fila con el cambio (último año menos el primero) debajo.
+const conCambio = (valor, s, extra) => [].concat(valor, el('small', {}, 'cambio ', el('b', { class: ptsClase(s.cambio), text: ptsTxt(s.cambio) }), extra));
+const filaSinSerie = s => filaCirc(s.ci, el('div'), el('span', { class: 'badge sin', text: SIN_SERIE }), '',
+  () => [['Elecciones con datos', listaAnios(s.anios) || 'ninguna']]);
+const vacioVolat = st => vacio(`${SIN_SERIE[0].toUpperCase() + SIN_SERIE.slice(1)}. Hacen falta al menos ${MIN_VOLAT} elecciones generales con datos, y de ${nomVolat()} en ${S.cargo} hay: ${listaAnios(aniosVolat(st)) || 'ninguna'}. Elegí otra fuerza o categoría en los filtros.`);
+// Con "Sumados", Juntos y Libertario se leen como una sola fuerza en toda esta página.
+const conSuma = () => S.suma && EN_SUMA.includes(S.espacio);
+const nomVolat = () => conSuma() ? NOM_SUMA : NOM[S.espacio];
+const nomGan = k => k === 'suma' ? NOM_SUMA : k === 'juntos' ? 'Juntos' : NOM[k] || k;
+function ganadorVolat(sp) {
+  if (!S.suma || sumaDe(sp) == null) return ganadorDe(sp);
+  const otras = Object.fromEntries(Object.entries(sp).filter(([k]) => !EN_SUMA.includes(k)));
+  return ganadorDe({ ...otras, suma: sumaDe(sp) });
+}
+function ganadoresDe(ci) {
+  const filas = D.filas.filter(f => f.c === S.cargo && f.e === 'GENERAL' && f.ci === ci).sort((a, b) => a.a - b.a);
+  const gan = filas.map(f => { const [k, v] = ganadorVolat(f.sp); return { a: f.a, k, v }; });
+  const clave = conSuma() ? 'suma' : S.espacio;
+  return { gan, gano: gan.filter(g => g.k === clave).length,
+    compitio: filas.filter(f => (conSuma() ? sumaDe(f.sp) : f.sp[S.espacio]) != null).length,
+    cambios: gan.filter((g, i) => i && g.k !== gan[i - 1].k).length };
+}
+const txtGano = g => g.compitio ? `${g.gano} de ${g.compitio}` : 's/d';
+function pintarGanadores() {
+  const cont = $('#ganadores'); cont.innerHTML = '';
+  const datos = circuitos.map(ci => ({ ci, ...ganadoresDe(ci) }));
+  const as = [...new Set(datos.flatMap(d => d.gan.map(g => g.a)))].sort();
+  $('#ganadores-nota').textContent = `${S.cargo}, elecciones generales. «Ganó» cuenta solo las elecciones en que ${nomVolat()} tiene datos. Las alianzas cambian de nombre y de socios entre elecciones: un cambio de ganador también puede ser eso.`;
+  if (!as.length) { cont.appendChild(vacio(`No hay elecciones generales de ${S.cargo}.`)); return; }
+  const celda = g => {
+    if (!g) return el('td', { class: 'sd', text: 's/d' });
+    const p = el('i', { class: 'dot' });
+    p.style.background = g.k === 'suma' ? `linear-gradient(135deg,${color('juntos')} 50%,${color('libertario')} 50%)` : color(g.k);
+    return el('td', { class: 'izq' }, el('span', { class: 'gan' }, p, nomGan(g.k)), el('small', { text: fmt(g.v) + ' %' }));
+  };
+  const t = el('table', { class: 'tabla ganadores' },
+    el('thead', {}, el('tr', {}, el('th', { scope: 'col', text: 'Circuito' }), as.map(a => el('th', { scope: 'col', class: 'izq', text: String(a) })),
+      el('th', { scope: 'col', text: `Ganó ${conSuma() ? NOM_SUMA : nomGan(S.espacio)}` }), el('th', { scope: 'col', text: 'Cambios de ganador' }))),
+    el('tbody', {}, datos.map(d => el('tr', {}, el('td', {}, etiquetaFila(d.ci)), as.map(a => celda(d.gan.find(g => g.a === a))),
+      el('td', {}, el('strong', { text: txtGano(d) })), el('td', {}, el('strong', { text: String(d.cambios) }))))));
+  cont.appendChild(el('div', { class: 'tabla-wrap' }, t));
+}
+function pintarSuma() {
+  const cont = $('#suma-sel'); cont.innerHTML = '';
+  cont.appendChild(selector('Juntos y Libertario', S.suma ? 'si' : 'no', [['no', 'Por separado'], ['si', 'Sumados']], v => {
+    S.suma = v === 'si';
+    pintarVolat(); pintarRango(); pintarHero();
+    $('#suma-sel [aria-checked="true"]').focus({ preventScroll: true });
+  }));
+  $('#suma-nota').textContent = !S.suma ? 'Sumalos para ver si el voto salió de ese espacio o solo pasó de una fuerza a la otra.'
+    : 'Es una suma nuestra para leer la serie, no una alianza. La excepción es 2025, cuando compartieron lista y los datos no los separan.'
+      + (conSuma() ? '' : ` Elegiste ${NOM[S.espacio]}, así que solo cambia la tabla de ganadores.`);
+}
+// De 2023 a 2025: siempre Diputado Nacional, la única categoría de 2025 por circuito. No depende de los filtros.
+function pintarPuente() {
+  const cont = $('#puente');
+  if (cont.firstChild) return;
+  const CG = 'Diputado Nacional', fa = filasDe('2023|GENERAL', CG), fb = filasDe('2025|GENERAL', CG);
+  const partes = (sp, part) => { const d = sumaDe(sp); return { d, p: sp.peronismo, o: 100 - d - sp.peronismo, part }; };
+  const total = f => partes(totalesEsp(f).pct, totalInd(f, 'part'));
+  const ta = total(fa), tb = total(fb);
+  const filas = circuitos.map(ci => {
+    const a = fa.find(f => f.ci === ci), b = fb.find(f => f.ci === ci);
+    return { ci, a: partes(a.sp, a.part), b: partes(b.sp, b.part) };
+  }).sort((x, y) => (x.b.d - x.a.d) - (y.b.d - y.a.d));
+  const celdas = (a, b) => ['d', 'p', 'o', 'part'].map(k => el('td', {}, el('span', { class: ptsClase(b[k] - a[k]), text: ptsTxt(b[k] - a[k]) }),
+    el('small', { text: `${fmt(a[k])} → ${fmt(b[k])} %` })));
+  cont.appendChild(el('div', { class: 'tabla-wrap' }, el('table', { class: 'tabla puente' },
+    el('thead', {}, el('tr', {}, ['Circuito', 'Juntos + Libertario → LLA', 'Peronismo', 'Otras listas', 'Participación'].map(t => el('th', { scope: 'col', text: t })))),
+    el('tbody', {}, el('tr', { class: 'total' }, el('td', { text: 'Todo el partido' }), celdas(ta, tb)),
+      filas.map(f => el('tr', {}, el('td', {}, etiquetaFila(f.ci)), celdas(f.a, f.b)))))));
+  $('#puente-nota').textContent = `Diputado Nacional, generales; no cambia con los filtros. Juntos y Libertario sumaban ${fmt(ta.d)} % en 2023 y su lista conjunta sacó ${fmt(tb.d)} % en 2025. Esa baja se parece a lo que subieron las otras listas, no el peronismo. Ordenado por la baja más grande.`;
+  // Septiembre: escrutinio definitivo de la Junta Electoral, distrito 118. Solo existe para todo el partido.
+  const pc = v => fmt(v) + ' %';
+  [['La Libertad Avanza', 46.48, 45.76, tb.d], ['Peronismo (Fuerza Patria)', 42.23, 41.19, tb.p], ['Otras listas', 100 - 46.48 - 42.23, 100 - 45.76 - 41.19, tb.o]]
+    .forEach(([n, ...v]) => $('#sept').appendChild(el('tr', {}, el('td', { text: n }), v.map(x => el('td', { text: pc(x) })))));
+  const v = totalesEsp(fb).votos.libertario;
+  $('#sept').appendChild(el('tr', {}, el('td', { text: 'Votos de La Libertad Avanza' }), [85665, 84425, v].map(x => el('td', { text: fmtN(x) }))));
+}
 function pintarVolat() {
+  pintarPuente(); pintarSuma(); pintarGanadores();
   const cont = $('#volat'); cont.innerHTML = '';
-  const st = statsVolat().sort((a, b) => b.sd - a.sd);
-  EXP.volat = { nombre: `volatilidad_${S.cargo}_${S.espacio}`.replace(/\s+/g, '_'), cols: ['circuito', 'localidades', 'desvio', 'promedio', 'minimo', 'maximo', 'elecciones'],
-    filas: st.map(s => [s.ci, compoCorta(s.ci), s.sd, s.m, s.min, s.max, s.n]) };
-  if (!st.length) {
-    $('#volat-nota').textContent = `${NOM[S.espacio]}, ${S.cargo}.`;
-    cont.appendChild(vacio(`Hacen falta al menos tres elecciones generales para medirla, y de ${S.cargo} solo hay datos de ${listaAnios(aniosVolat()) || 'ninguna'}. Elegí otra categoría en los filtros.`));
+  const st = statsVolat(conSuma()).sort((a, b) => (b.sd ?? -1) - (a.sd ?? -1)), con = st.filter(s => s.ok);
+  EXP.volat = { nombre: `cuanto_vario_${S.cargo}_${conSuma() ? 'juntos_mas_libertario' : S.espacio}`.replace(/\s+/g, '_'),
+    cols: ['circuito', 'localidades', 'cuanto_vario', 'desvio', 'cambio_pts', 'promedio', 'minimo', 'maximo', 'elecciones', 'anios', 'gano', 'cambios_de_ganador', 'ganadores'],
+    filas: st.map(s => [s, ganadoresDe(s.ci)]).map(([s, g]) => [s.ci, compoCorta(s.ci), nivelVolat(s, st) || SIN_SERIE, s.sd, s.cambio, s.m, s.min, s.max, s.n, s.anios.join(' '), g.gano, g.cambios, g.gan.map(x => `${x.a} ${nomGan(x.k)}`).join(', ')]) };
+  if (!con.length) {
+    $('#volat-nota').textContent = `${nomVolat()}, ${S.cargo}.`;
+    cont.appendChild(vacioVolat(st));
     return;
   }
-  const max = Math.max(...st.map(s => s.sd)) || 1;
+  const max = Math.max(...con.map(s => s.sd)) || 1;
   const COL = { alta: '#c8694f', media: '#d9a83a', baja: '#4b9e7d' }, TXT = { alta: 'Alta', media: 'Media', baja: 'Baja' };
-  const LECT = { alta: 'Territorio en disputa', media: 'Intermedio', baja: 'Comportamiento estable' };
+  const LECT = { alta: 'Entre los que más se movieron', media: 'Intermedio', baja: 'Entre los que menos se movieron' };
   cont.appendChild(el('div', { class: 'filas' }, st.map(s => {
-    const n = nivelVolat(s, st);
-    return filaCirc(s.ci, pistaBarra(s.sd / max * 100, COL[n]), [el('span', { class: 'badge ' + n, text: TXT[n] }), ' ' + fmt(s.sd)], '',
-      () => [['Desvío estándar', fmt(s.sd) + ' pts'], ['Promedio', fmt(s.m) + ' %'], ['Rango', fmt(s.min) + ' – ' + fmt(s.max) + ' %'], ['Lectura', LECT[n]]]);
+    if (!s.ok) return filaSinSerie(s);
+    const n = nivelVolat(s, st), g = txtGano(ganadoresDe(s.ci));
+    return filaCirc(s.ci, pistaBarra(s.sd / max * 100, COL[n]), conCambio([el('span', { class: 'badge ' + n, text: TXT[n] }), ' ' + fmt(s.sd)], s, el('span', { class: 'gano', text: 'ganó ' + g })), '',
+      () => [['Desvío estándar', fmt(s.sd) + ' pts'], [`Cambio ${s.anios[0]}–${s.anios.at(-1)}`, ptsTxt(s.cambio)], ['Promedio', fmt(s.m) + ' %'], ['Rango', fmt(s.min) + ' – ' + fmt(s.max) + ' %'], ['Ganó', g + ' elecciones'], ['Lectura', LECT[n]]]);
   })));
-  $('#volat-nota').textContent = `${NOM[S.espacio]}, ${S.cargo}, generales de ${listaAnios(aniosVolat())}. Alta, media y baja son tercios entre los circuitos.`;
+  $('#volat-nota').textContent = `${nomVolat()}, ${S.cargo}, generales de ${textoAnios(con)}. Alta, media y baja son tercios entre los circuitos. Cambio: último año menos el primero.`;
 }
 function pintarRango() {
   const cont = $('#rango'); cont.innerHTML = '';
-  const st = statsVolat().sort((a, b) => b.max - a.max);
-  if (!st.length) { cont.appendChild(vacio('Sin elecciones suficientes en esta categoría.')); return; }
-  const top = Math.max(...st.map(s => s.max)) || 1;
+  const st = statsVolat(conSuma()).sort((a, b) => (b.max ?? -1) - (a.max ?? -1)), con = st.filter(s => s.ok);
+  if (!con.length) { cont.appendChild(vacioVolat(st)); return; }
+  const top = Math.max(...con.map(s => s.max)) || 1;
   cont.appendChild(el('div', { class: 'filas' }, st.map(s => {
+    if (!s.ok) return filaSinSerie(s);
     const x = v => 2 + v / top * 95, i = el('i'), u = el('u');
     i.style.cssText = `left:${x(s.min)}%;width:${x(s.max) - x(s.min)}%;background:${mezcla('#ffffff', color(S.espacio), 0.4)}`;
     u.style.cssText = `left:${x(s.m)}%;background:${color(S.espacio)}`;
-    return filaCirc(s.ci, el('div', { class: 'pista' }, i, u), `${fmt(s.min)} a ${fmt(s.max)}`, '',
-      () => [['Mínimo', fmt(s.min) + ' %'], ['Promedio', fmt(s.m) + ' %'], ['Máximo', fmt(s.max) + ' %'], ['Amplitud', fmt(s.max - s.min) + ' pts']]);
+    return filaCirc(s.ci, el('div', { class: 'pista' }, i, u), conCambio(`${fmt(s.min)} a ${fmt(s.max)}`, s), '',
+      () => [['Mínimo', fmt(s.min) + ' %'], ['Promedio', fmt(s.m) + ' %'], ['Máximo', fmt(s.max) + ' %'], ['Amplitud', fmt(s.max - s.min) + ' pts'], [`Cambio ${s.anios[0]}–${s.anios.at(-1)}`, ptsTxt(s.cambio)]]);
   })));
 }
 
@@ -204,15 +287,19 @@ function pintarComp() {
   const datos = circuitos.map(ci => {
     const a = f1.find(x => x.ci === ci), b = f2.find(x => x.ci === ci);
     if (!a || !b) return null;
-    const v1 = a.sp[S.espacio] || 0, v2 = b.sp[S.espacio] || 0;
-    return { ci, v1, v2, dif: v2 - v1 };
-  }).filter(Boolean).sort((x, y) => y.dif - x.dif);
+    return { ci, v1: a.sp[S.espacio] ?? null, v2: b.sp[S.espacio] ?? null, dif: difFuerza(b.sp, a.sp) };
+  }).filter(Boolean).sort((x, y) => (y.dif ?? -1e9) - (x.dif ?? -1e9));
   EXP.comp = { nombre: `comparador_${d1}_${d2}_${cg}`.replace(/[|\s]+/g, '_'), cols: ['circuito', 'localidades', etiqueta(d1), etiqueta(d2), 'variacion_pts'],
     filas: datos.map(d => [d.ci, compoCorta(d.ci), d.v1, d.v2, d.dif]) };
   if (!datos.length) { cont.appendChild(vacio('No hay datos comparables para esa combinación: la categoría puede no existir en ambas elecciones.')); return; }
-  const max = Math.max(...datos.map(d => Math.abs(d.dif)), 1);
-  cont.appendChild(el('div', { class: 'filas' }, datos.map(d => filaCirc(d.ci, pistaDiv(d.dif, max), ptsTxt(d.dif), ptsClase(d.dif),
-    () => [[etiqueta(d1), fmt(d.v1) + ' %'], [etiqueta(d2), fmt(d.v2) + ' %'], ['Variación', ptsTxt(d.dif)], ['Localidades', compoCorta(d.ci)]]))));
+  if (datos.every(d => d.dif == null)) {
+    const falta = [['v1', d1], ['v2', d2]].filter(([k]) => datos.every(d => d[k] == null)).map(([, e]) => etiqueta(e));
+    cont.appendChild(vacio(`${NOM[S.espacio]} no tiene datos de ${cg} en ${falta.join(' ni en ')}: no hay variación para calcular. Elegí otra fuerza u otra elección.`));
+    return;
+  }
+  const max = Math.max(...datos.map(d => Math.abs(d.dif ?? 0)), 1), pct = v => v == null ? 's/d' : fmt(v) + ' %';
+  cont.appendChild(el('div', { class: 'filas' }, datos.map(d => filaCirc(d.ci, d.dif == null ? el('div') : pistaDiv(d.dif, max), ptsTxt(d.dif), ptsClase(d.dif),
+    () => [[etiqueta(d1), pct(d.v1)], [etiqueta(d2), pct(d.v2)], ['Variación', ptsTxt(d.dif)], ['Localidades', compoCorta(d.ci)]]))));
 }
 
 // ---------------------------------------------------------------- título de cada pantalla
@@ -235,7 +322,7 @@ function pintarHero() {
     t = a0 === a1 ? 'Cuántos electores hay en cada circuito' : `El padrón ${c >= 0 ? 'creció' : 'bajó'} ${fmt(Math.abs(c))} %`;
     s = a0 === a1 ? `Padrón ${a1}.` : `De ${fmtN(padronTotal(a0))} electores en ${a0} a ${fmtN(padronTotal(a1))} en ${a1}.`;
   } else if (S.vista === 'serie') { t = `${NOM[S.espacio]}, elección por elección`; s = `${S.cargo}, elecciones generales.`; }
-  else if (S.vista === 'volat') { t = 'Bastiones y circuitos en disputa'; s = `${NOM[S.espacio]}, categoría ${S.cargo}.`; }
+  else if (S.vista === 'volat') { t = 'Cuánto varió la fuerza y quién ganó'; s = `${nomVolat()}, categoría ${S.cargo}.`; }
   else if (S.vista === 'comp') { t = 'Qué cambió entre dos elecciones'; s = `${NOM[S.espacio]}, por circuito.`; }
   else if (S.vista === 'corte') { t = 'Cuánto pesa la boleta local'; s = 'La lista del partido contra su propia boleta provincial o nacional.'; }
   else if (S.vista === 'sim') {
@@ -323,10 +410,10 @@ function pintarResumen() {
   const fa = filasActual(), fr = filasRef();
   if (!fa.length) return;
   const ta = totalesEsp(fa), tr = fr.length ? totalesEsp(fr) : null, F = NOM[S.espacio], v = ta.pct[S.espacio] || 0;
-  const d = tr ? v - (tr.pct[S.espacio] || 0) : null;
+  const d = tr ? difFuerza(ta.pct, tr.pct) : null;
   $('#k-nom').textContent = F;
   $('#k-val').textContent = fmt(v) + ' %';
-  $('#k-dif').innerHTML = d == null ? 'Sin elección de referencia' : `<b class="${ptsClase(d)}">${ptsTxt(d)}</b> contra ${esc_(etiqueta(refKey()))}`;
+  $('#k-dif').innerHTML = !tr ? 'Sin elección de referencia' : d == null ? `Sin dato para comparar con ${esc_(etiqueta(refKey()))}` : `<b class="${ptsClase(d)}">${ptsTxt(d)}</b> contra ${esc_(etiqueta(refKey()))}`;
   const orden = Object.entries(ta.pct).sort((a, b) => b[1] - a[1]);
   $('#reparto-nota').textContent = `${fmtN(ta.pos)} votos positivos`;
   const rep = $('#reparto'); rep.innerHTML = '';

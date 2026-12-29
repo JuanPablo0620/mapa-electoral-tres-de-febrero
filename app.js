@@ -49,7 +49,7 @@ const S = {
   anio: 2023, tipo: 'GENERAL', cargo: 'Presidente', espacio: 'peronismo',
   ref: null, refManual: false, modo: 'pct', colorPor: 'res', capa: 'circuitos',
   hover: null, sel: null, orden: { col: 'fuerza', dir: -1 }, vista: 'mapa',
-  territorio: null, vista3d: true, censo: null,
+  territorio: null, vista3d: true, censo: null, suma: false,
 };
 window.S = S;
 window.NOM = NOM;
@@ -94,6 +94,8 @@ function refKey() {
   return null;
 }
 const filasActual = () => filasDe(S.eleccion, S.cargo);
+// Diferencia de la fuerza elegida entre dos elecciones; null si falta el dato en alguna: que falte no es un 0.
+const difFuerza = (sp, spRef) => sp?.[S.espacio] == null || spRef?.[S.espacio] == null ? null : sp[S.espacio] - spRef[S.espacio];
 const filasRef = () => { const k = refKey(); return k ? filasDe(k, S.cargo) : []; };
 const aniosRef = () => anios.filter(a => a !== S.anio && D.filas.some(f => f.a === a && f.c === S.cargo));
 
@@ -277,9 +279,9 @@ function pintarMapa() {
     const difs = {};
     geo.features.forEach(f => {
       const ci = f.properties.circ;
-      if (porCirc[ci] && porRef[ci]) difs[ci] = (porCirc[ci].sp[S.espacio] || 0) - (porRef[ci].sp[S.espacio] || 0);
+      difs[ci] = difFuerza(porCirc[ci]?.sp, porRef[ci]?.sp);
     });
-    const maxAbs = Math.max(...Object.values(difs).map(Math.abs), 1);
+    const maxAbs = Math.max(...Object.values(difs).filter(v => v != null).map(Math.abs), 1);
     pintura = ci => difs[ci] == null ? { fill: 'url(#sd)', op: 1 }
       : { fill: difs[ci] >= 0 ? color('pos') : color('neg'), op: 0.2 + 0.8 * Math.abs(difs[ci]) / maxAbs };
     leyenda = [[{ fill: color('neg'), op: 1 }, `${NOM[S.espacio]} cayó`], [{ fill: color('pos'), op: 1 }, `${NOM[S.espacio]} creció`], [{ fill: 'url', op: 1 }, 's/d']];
@@ -352,22 +354,36 @@ function aplicarResaltado() {
 // ---------------------------------------------------------------- ficha
 
 // ---------------------------------------------------------------- ranking
-const aniosVolat = () => [...new Set(D.filas.filter(f => f.c === S.cargo && f.e === 'GENERAL').map(f => f.a))].sort();
-function statsVolat() {
+// Solo cuentan las elecciones en que la fuerza tiene dato: que falte no es un 0.
+const MIN_VOLAT = 3, SIN_SERIE = 'sin serie suficiente';
+// Juntos y Libertario sumados: con los que tengan dato; null si no hay de ninguno.
+const EN_SUMA = ['juntos', 'libertario'], NOM_SUMA = 'Juntos + Libertario';
+const sumaDe = sp => EN_SUMA.some(k => sp[k] != null) ? EN_SUMA.reduce((a, k) => a + (sp[k] ?? 0), 0) : null;
+function statsVolat(suma = false) {
+  const val = f => suma ? sumaDe(f.sp) : f.sp[S.espacio];
   return circuitos.map(ci => {
-    const vals = D.filas.filter(f => f.c === S.cargo && f.e === 'GENERAL' && f.ci === ci)
-      .sort((a, b) => a.a - b.a).map(f => f.sp[S.espacio] || 0);
-    if (vals.length < 3) return null;
-    const m = vals.reduce((a, b) => a + b, 0) / vals.length;
-    const sd = Math.sqrt(vals.reduce((a, b) => a + (b - m) ** 2, 0) / vals.length);
-    return { ci, sd, m, min: Math.min(...vals), max: Math.max(...vals), n: vals.length };
-  }).filter(Boolean);
+    const serie = D.filas.filter(f => f.c === S.cargo && f.e === 'GENERAL' && f.ci === ci && val(f) != null)
+      .sort((a, b) => a.a - b.a);
+    const vals = serie.map(val), anios = serie.map(f => f.a), n = vals.length;
+    if (n < MIN_VOLAT) return { ci, n, anios, ok: false, sd: null, m: null, min: null, max: null, cambio: null };
+    const m = vals.reduce((a, b) => a + b, 0) / n;
+    const sd = Math.sqrt(vals.reduce((a, b) => a + (b - m) ** 2, 0) / n);
+    return { ci, n, anios, ok: true, sd, m, min: Math.min(...vals), max: Math.max(...vals), cambio: vals[n - 1] - vals[0] };
+  });
+}
+const aniosVolat = st => [...new Set(st.flatMap(s => s.anios))].sort();
+// Años usados; si algún circuito tiene otra serie, lo aclara aparte.
+function textoAnios(st) {
+  const g = {};
+  st.filter(s => s.ok).forEach(s => (g[listaAnios(s.anios)] ??= []).push(s.ci));
+  const [[base], ...otros] = Object.entries(g).sort((a, b) => b[1].length - a[1].length);
+  return base + otros.map(([anios, cis]) => `; en ${listaAnios(cis)}, ${anios}`).join('');
 }
 // Tercios entre circuitos: los desvíos son parecidos entre sí y un corte relativo
 // al máximo dejaba casi todos en "alta".
 function nivelVolat(st, todos) {
-  if (!st) return null;
-  const orden = todos.map(s => s.sd).sort((a, b) => a - b);
+  if (!st?.ok) return null;
+  const orden = todos.filter(s => s.ok).map(s => s.sd).sort((a, b) => a - b);
   const pos = orden.indexOf(st.sd) / Math.max(1, orden.length - 1);
   return pos >= 2 / 3 ? 'alta' : pos <= 1 / 3 ? 'baja' : 'media';
 }
@@ -388,10 +404,10 @@ function pintarRanking() {
   const vMap = Object.fromEntries(vs.map(s => [s.ci, s]));
   const filas = fa.map(f => {
     const r = porRef[f.ci];
-    const dif = r ? (f.sp[S.espacio] || 0) - (r.sp[S.espacio] || 0) : null;
+    const dif = difFuerza(f.sp, r?.sp);
     const st = vMap[f.ci];
     return { ci: f.ci, loc: localidades(f.ci), ele: padronDe(S.anio, f.ci) || f.ele, sp: f.sp, part: f.part, bl: f.bl, dif,
-      vol: nivelVolat(st, vs), sd: st?.sd ?? null, fuerza: f.sp[S.espacio] || 0 };
+      vol: nivelVolat(st, vs), sd: st?.sd ?? null, cambio: st?.cambio ?? null, anios: st?.anios ?? [], fuerza: f.sp[S.espacio] || 0 };
   });
   const ORD = { ci: r => parseInt(r.ci) * 10 + (r.ci.charCodeAt(3) || 0), ele: r => r.ele, part: r => r.part, dif: r => r.dif ?? -1e9,
     vol: r => r.sd ?? -1, fuerza: r => r.fuerza };
@@ -403,7 +419,7 @@ function pintarRanking() {
   const cols = [
     ['pos', '#', null], ['ci', 'Circuito', 'ci'], ['loc', 'Localidad', null], ['ele', 'Electores', 'ele'],
     ...fuerzas.map(k => ['f_' + k, NOM[k] || k, 'f_' + k]),
-    ['part', 'Particip.', 'part'], ['dif', `Var. vs ${refTxt}`, 'dif'], ['vol', 'Volatilidad', 'vol'],
+    ['part', 'Particip.', 'part'], ['dif', `Var. vs ${refTxt}`, 'dif'], ['vol', 'Cuánto varió', 'vol'],
   ];
   const hr = el('tr');
   cols.forEach(([id, txt, ord]) => {
@@ -445,9 +461,9 @@ function pintarRanking() {
     tr.appendChild(r.dif == null ? el('td', { class: 'sd', text: 's/d' })
       : el('td', { class: r.dif > 0.05 ? 'var-sube' : r.dif < -0.05 ? 'var-baja' : null, text: signo(r.dif) + ' pts' }));
     const vol = r.vol ? el('span', { class: 'badge ' + r.vol, text: { alta: 'Alta', media: 'Media', baja: 'Baja' }[r.vol] })
-      : el('span', { class: 'badge sin', text: 'Sin serie' });
-    if (r.sd != null) vol.title = `Desvío ${fmt(r.sd)} pts en ${S.cargo}, generales`;
-    tr.appendChild(el('td', {}, vol));
+      : el('span', { class: 'badge sin', text: SIN_SERIE });
+    if (r.vol) vol.title = `Desvío ${fmt(r.sd)} pts en ${S.cargo}, generales de ${listaAnios(r.anios)}`;
+    tr.appendChild(el('td', { class: 'vol' }, r.vol ? conCambio(vol, r) : vol));
     tr.addEventListener('mouseenter', () => resaltar(r.ci));
     tr.addEventListener('mouseleave', () => resaltar(null));
     tr.addEventListener('focus', () => resaltar(r.ci));
@@ -463,20 +479,21 @@ function pintarRanking() {
   total.appendChild(el('td', { text: fmtN(padronTotal(S.anio) || fa.reduce((a, f) => a + (f.ele || 0), 0)) }));
   fuerzas.forEach(k => total.appendChild(el('td', { class: k === S.espacio ? 'fuerza-sel' : null, text: fmt(tot.pct[k] || 0) })));
   total.appendChild(el('td', { text: fmt(totalInd(fa, 'part')) + ' %' }));
-  const tr0 = filasRef().length ? totalesEsp(filasRef()) : null;
-  total.appendChild(el('td', { text: tr0 ? signo((tot.pct[S.espacio] || 0) - (tr0.pct[S.espacio] || 0)) + ' pts' : 's/d' }));
+  const difTot = difFuerza(tot.pct, totalesEsp(filasRef()).pct);
+  total.appendChild(el('td', { text: difTot == null ? 's/d' : signo(difTot) + ' pts' }));
   total.appendChild(el('td', { text: '' }));
   tb.appendChild(total);
   t.appendChild(tb);
 
   $('#ranking-nota').textContent = `${etiqueta(S.eleccion)} · ${S.cargo}. Porcentajes sobre votos positivos. ` +
     (refKey() ? `Variación de ${NOM[S.espacio]} contra ${etiqueta(refKey())}.` : 'Sin elección de referencia para esta categoría.') +
+    (vs.some(s => s.ok) ? ` Cuánto varió y cambio: generales de ${textoAnios(vs)}.` : '') +
     ' Clic en un encabezado para ordenar; clic en una fila para abrir el circuito.';
 
   EXP.mapa = {
     nombre: `ranking_${S.anio}_${S.tipo}_${S.cargo}`.replace(/\s+/g, '_'),
-    cols: ['circuito', 'localidades', 'electores', ...ESPACIOS.map(([k]) => k), 'participacion', 'blancos', `var_${S.espacio}_vs_${S.ref || ''}`, 'volatilidad'],
-    filas: filas.map(r => [r.ci, compo(r.ci), r.ele, ...ESPACIOS.map(([k]) => r.sp[k] || 0), r.part, r.bl, r.dif, r.vol || 'sin serie']),
+    cols: ['circuito', 'localidades', 'electores', ...ESPACIOS.map(([k]) => k), 'participacion', 'blancos', `var_${S.espacio}_vs_${S.ref || ''}`, 'cuanto_vario', 'desvio', 'cambio_pts', 'anios_usados'],
+    filas: filas.map(r => [r.ci, compo(r.ci), r.ele, ...ESPACIOS.map(([k]) => r.sp[k] || 0), r.part, r.bl, r.dif, r.vol || SIN_SERIE, r.sd, r.cambio, r.anios.join(' ')]),
   };
 }
 
@@ -630,7 +647,7 @@ function pintarPadron() { pintarPadronKpis(); pintarPadronPeso(); pintarPadronCr
 
 // ---------------------------------------------------------------- serie histórica
 
-// ---------------------------------------------------------------- volatilidad
+// ---------------------------------------------------------------- cuánto varió
 
 // ---------------------------------------------------------------- comparador
 
@@ -1001,8 +1018,7 @@ function rangoColor(ids, porCirc, porRef) {
     return { esc: escalaColor(vals.length ? vals : [0], color('navy')), maxAbs: 1 };
   }
   if (S.modo === 'var') {
-    const difs = ids.map(ci => (porCirc[ci] && porRef[ci])
-      ? (porCirc[ci].sp[S.espacio] || 0) - (porRef[ci].sp[S.espacio] || 0) : null).filter(v => v != null);
+    const difs = ids.map(ci => difFuerza(porCirc[ci]?.sp, porRef[ci]?.sp)).filter(v => v != null);
     return { esc: null, maxAbs: Math.max(...difs.map(Math.abs), 1) };
   }
   const vals = ids.map(ci => porCirc[ci]?.sp[S.espacio] || 0);
@@ -1020,8 +1036,8 @@ function colorDeCircuito(ci, porCirc, porRef, rango) {
     return { fill: color(orden[0][0]), op: 0.45 + 0.55 * Math.min(margen / 25, 1) };
   }
   if (S.modo === 'var') {
-    if (!porRef[ci]) return { fill: 'url(#sd)', op: 1 };
-    const dif = (porCirc[ci].sp[S.espacio] || 0) - (porRef[ci].sp[S.espacio] || 0);
+    const dif = difFuerza(porCirc[ci].sp, porRef[ci]?.sp);
+    if (dif == null) return { fill: 'url(#sd)', op: 1 };
     return { fill: dif >= 0 ? color('pos') : color('neg'), op: 0.2 + 0.8 * Math.abs(dif) / rango.maxAbs };
   }
   return rango.esc(porCirc[ci].sp[S.espacio] || 0);
