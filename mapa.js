@@ -451,7 +451,7 @@
     card.innerHTML = '';
     if (!c) return;
     [['hv-tit', 'Circuito ' + id], ['hv-val', txtCenso(k, c[k])], ['hv-sub', `${indCenso(k).nom}. ${contraPartido(k, c[k])}`],
-      f == null ? null : ['hv-sub', `${NOM[S().espacio]}: ${fmt(f)} % en 2025`],
+      f == null ? null : ['hv-sub', `${NOM[S().espacio]}: ${fmt(f)} % en ${S().anio}`],
       k === 'poblacion' ? null : ['hv-sub', `${fmtN(c.poblacion)} habitantes`], ['hv-sub', localidades(id)]].filter(Boolean).forEach(([cls, t]) => {
       const d = document.createElement('div');
       d.className = cls; d.textContent = t;

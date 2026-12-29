@@ -214,18 +214,6 @@ function pintarSuma() {
     : 'Es una suma nuestra para leer la serie, no una alianza. La excepción es 2025, cuando compartieron lista y los datos no los separan.'
       + (conSuma() ? '' : ` Elegiste ${NOM[S.espacio]}, así que solo cambia la tabla de ganadores.`);
 }
-// Provincial del 7/9/2025, votos por circuito: [LLA, Fuerza Patria, FIT, otros]. Copia de la publicación de la
-// Provincia (datos_csv/provincial_2025_09_3f.csv), hoy dada de baja.
-const SEPT = {
-  '389': { sen: [4467, 3411, 498, 713], con: [4396, 3342, 527, 692] },
-  '390': { sen: [6026, 4532, 629, 828], con: [5902, 4423, 669, 999] },
-  '391': { sen: [24360, 20540, 2574, 2953], con: [23964, 19811, 2744, 4304] },
-  '392': { sen: [2904, 3011, 314, 836], con: [2841, 2948, 322, 610] },
-  '393': { sen: [13466, 13773, 1598, 2215], con: [13339, 13535, 1655, 2540] },
-  '394': { sen: [14975, 17033, 1497, 2048], con: [14810, 16615, 1592, 2742] },
-  '394A': { sen: [5371, 2601, 562, 724], con: [5274, 2559, 609, 798] },
-  '395': { sen: [12880, 12177, 998, 1633], con: [12712, 11949, 1054, 1986] },
-};
 // De 2023 a 2025: siempre Diputado Nacional, la única categoría que se votó en los dos años. No depende de los filtros.
 function pintarPuente() {
   const cont = $('#puente');
@@ -247,12 +235,12 @@ function pintarPuente() {
   $('#puente-nota').textContent = `Diputado Nacional, generales; no cambia con los filtros. Juntos y Libertario sumaban ${fmt(ta.d)} % en 2023 y su lista conjunta sacó ${fmt(tb.d)} % en 2025. Esa baja se parece a lo que subieron las otras listas, no el peronismo. Ordenado por la baja más grande.`;
   const dos = (l, p, marca) => el('td', {}, [['LLA', l, l > p, 'libertario'], ['Peronismo', p, p > l, 'peronismo']].map(([n, v, gana, k]) =>
     el('span', { class: gana ? 'gana' : null }, el('i', { class: 'dot', style: 'background:' + color(k) }), el('span', { class: 'nom', text: n + ' ' }), `${fmt(v)} %${marca || ''}`)));
-  const sept = $('#sept'), pct = v => { const s = v.reduce((a, x) => a + x, 0); return [100 * v[0] / s, 100 * v[1] / s]; };
+  const sept = $('#sept'), de = (c, ci) => { const { sp } = filasDe('2025|GENERAL', c).find(f => f.ci === ci); return [sp.libertario, sp.peronismo]; };
   // Total del partido: escrutinio definitivo de la Junta Electoral, distrito 118.
   sept.appendChild(el('tr', { class: 'total' }, el('td', { text: 'Todo el partido' }), dos(46.48, 42.23), dos(45.76, 41.19), dos(tb.d, tb.p)));
   circuitos.forEach(ci => {
     const o = fb.find(f => f.ci === ci).sp;
-    sept.appendChild(el('tr', {}, el('td', {}, etiquetaFila(ci)), dos(...pct(SEPT[ci].sen), ci === '392' ? ' *' : ''), dos(...pct(SEPT[ci].con)), dos(o.libertario, o.peronismo)));
+    sept.appendChild(el('tr', {}, el('td', {}, etiquetaFila(ci)), dos(...de('Senador Provincial', ci), ci === '392' ? ' *' : ''), dos(...de('Concejales', ci)), dos(o.libertario, o.peronismo)));
   });
 }
 function pintarVolat() {
@@ -276,7 +264,7 @@ function pintarVolat() {
     return filaCirc(s.ci, pistaBarra(s.sd / max * 100, COL[n]), conCambio([el('span', { class: 'badge ' + n, text: TXT[n] }), ' ' + fmt(s.sd)], s, el('span', { class: 'gano', text: 'ganó ' + g })), '',
       () => [['Desvío estándar', fmt(s.sd) + ' pts'], [`Cambio ${s.anios[0]}–${s.anios.at(-1)}`, ptsTxt(s.cambio)], ['Promedio', fmt(s.m) + ' %'], ['Rango', fmt(s.min) + ' – ' + fmt(s.max) + ' %'], ['Ganó', g + ' elecciones'], ['Lectura', LECT[n]]]);
   })));
-  $('#volat-nota').textContent = `${nomVolat()}, ${S.cargo}, generales de ${textoAnios(con)}. Alta, media y baja son tercios entre los circuitos. Cambio: último año menos el primero.`;
+  $('#volat-nota').textContent = `${nomVolat()}, ${S.cargo}, generales de ${textoAnios(con)}. Alta, media y baja son tercios entre los circuitos. Cambio: último año menos el primero.${S.cargo === 'Senador Provincial' ? ' ' + AVISO_392 : ''}`;
 }
 function pintarRango() {
   const cont = $('#rango'); cont.innerHTML = '';
@@ -330,8 +318,8 @@ function pintarHero() {
     s = v.tipo === 'circuito' ? 'Resultado, perfil social y localidades que lo componen.' : 'En qué circuitos vota y quién ganó en cada uno.';
   } else if (S.vista === 'part') {
     const ind = indicador(), x = totalInd(fa, ind), fr = filasRef(), y = fr.length ? totalInd(fr, ind) : null;
-    t = ind === 'part' ? `Votó el ${fmt(x)} % del padrón` : `El ${fmt(x)} % votó en blanco`;
-    s += ' Sobre mesas escrutadas.' + (y == null ? '' : ` Son ${fmt(Math.abs(x - y))} puntos ${x < y ? 'menos' : 'más'} que en ${S.ref}.`);
+    t = x == null ? `Sin ${IND[ind].corto} para esta elección` : ind === 'part' ? `Votó el ${fmt(x)} % del padrón` : `El ${fmt(x)} % votó en blanco`;
+    s += x == null ? ' Los datos de septiembre de 2025 no la traen por circuito.' : ' Sobre mesas escrutadas.' + (y == null ? '' : ` Son ${fmt(Math.abs(x - y))} puntos ${x < y ? 'menos' : 'más'} que en ${S.ref}.`);
   } else if (S.vista === 'padron') {
     const [a0, a1] = padronAnios(), c = 100 * (padronTotal(a1) / padronTotal(a0) - 1);
     t = a0 === a1 ? 'Cuántos electores hay en cada circuito' : `El padrón ${c >= 0 ? 'creció' : 'bajó'} ${fmt(Math.abs(c))} %`;
@@ -343,7 +331,7 @@ function pintarHero() {
   else if (S.vista === 'sim') {
     t = $('#sim-esc').hidden ? '¿Y si cambia el voto en un circuito?' : '¿Y si van unidos o divididos?';
     s = `Base: ${etiqueta(S.eleccion)}, ${S.cargo}. No es una predicción, es aritmética sobre un resultado pasado.`;
-  } else { t = `Así votó Tres de Febrero ${CUANDO()}`; s = `${S.cargo}. ${fmtN(vot)} votantes en ${fa.length} circuitos.`; }
+  } else { t = `Así votó Tres de Febrero ${CUANDO()}`; s = `${S.cargo}. ${vot ? fmtN(vot) + ' votantes' : fmtN(fa.reduce((a, f) => a + f.pos, 0)) + ' votos positivos'} en ${fa.length} circuitos.`; }
   $('#hero-tit').textContent = t; $('#hero-sub').textContent = s;
   const g = S.territorio ? 'mapa' : GRUPO[S.vista];
   document.querySelectorAll('#grupos button').forEach(b => b.dataset.g === g ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -414,7 +402,7 @@ function pintarFichaCorta(id) {
   if (id) S.ultimo = id;
   const loc = esLoc && id;
   c.innerHTML = `<div><strong>${esc_(loc ? nombreLoc(id) : 'Circuito ' + ci)}</strong><small>${esc_(loc ? 'Datos del circuito ' + ci : localidades(ci))}</small></div>`
-    + `<div><strong>${fmt(f.sp[S.espacio] || 0)} %</strong><small>${esc_(NOM[S.espacio])}</small></div><div><strong>${fmt(f.part)} %</strong><small>participación</small></div>`
+    + `<div><strong>${fmt(f.sp[S.espacio] || 0)} %</strong><small>${esc_(NOM[S.espacio])}</small></div><div><strong>${pctTxt(f.part)}</strong><small>participación</small></div>`
     + `<div><strong>${fmtN(padronDe(S.anio, ci) || f.ele)}</strong><small>electores</small></div>`;
   const b = el('button', { type: 'button', class: 'btn', style: 'background:#fff', text: 'Abrir' });
   b.setAttribute('aria-label', loc ? 'Abrir ' + nombreLoc(id) : 'Abrir circuito ' + ci);
@@ -451,6 +439,7 @@ function pintarResumen() {
   const as = aniosCargo();
   $('#columnas').innerHTML = as.map(a => {
     const p = totalInd(filasDe(a + '|' + S.tipo, S.cargo), 'part');
+    if (p == null) return `<div class="${a === S.anio ? 'on' : ''}">s/d<i style="height:0"></i>${as.length > 5 ? '’' + String(a).slice(2) : a}</div>`;
     return `<div class="${a === S.anio ? 'on' : ''}">${as.length > 5 ? Math.round(p) : fmt(p)}<i style="height:${p * 0.85}%"></i>${as.length > 5 ? '’' + String(a).slice(2) : a}</div>`;
   }).join('');
   pintarSpark(); pintarPuntos(); pintarFichaCorta();

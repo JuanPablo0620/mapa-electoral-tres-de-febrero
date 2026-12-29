@@ -21,6 +21,8 @@ const ORDEN_TIPO = { PASO: 0, GENERAL: 1, BALLOTAGE: 2 };
 const color = k => getComputedStyle(document.documentElement).getPropertyValue('--' + k).trim() || '#7b8d97';
 const fmt = (n, d = 1) => n == null || Number.isNaN(n) ? '—' : n.toFixed(d).replace('.', ',');
 const fmtN = n => n == null ? '—' : Math.round(n).toLocaleString('es-AR');
+// Porcentaje con su signo; s/d si el dato no existe (la provincial de 2025 no trae participación).
+const pctTxt = n => n == null || Number.isNaN(n) ? 's/d' : fmt(n) + ' %';
 const signo = (n, d = 1) => (n >= 0 ? '+' : '') + fmt(n, d);
 
 const $ = s => document.querySelector(s);
@@ -96,6 +98,10 @@ function refKey() {
 const filasActual = () => filasDe(S.eleccion, S.cargo);
 // Diferencia de la fuerza elegida entre dos elecciones; null si falta el dato en alguna: que falte no es un 0.
 const difFuerza = (sp, spRef) => sp?.[S.espacio] == null || spRef?.[S.espacio] == null ? null : sp[S.espacio] - spRef[S.espacio];
+// La provincial de 2025 se votó aparte, el 7 de septiembre, y viene de otra fuente.
+const PROV_25 = ['Senador Provincial', 'Concejales'];
+const esSept = () => S.anio === 2025 && PROV_25.includes(S.cargo);
+const AVISO_392 = 'En senadores de 2025, el dato del 392 está sin confirmar.';
 const filasRef = () => { const k = refKey(); return k ? filasDe(k, S.cargo) : []; };
 const aniosRef = () => anios.filter(a => a !== S.anio && D.filas.some(f => f.a === a && f.c === S.cargo));
 
@@ -457,7 +463,7 @@ function pintarRanking() {
         tr.appendChild(el('td', { text: fmt(v) }));
       }
     });
-    tr.appendChild(el('td', { text: fmt(r.part) + ' %' }));
+    tr.appendChild(el('td', { class: r.part == null ? 'sd' : null, text: pctTxt(r.part) }));
     tr.appendChild(r.dif == null ? el('td', { class: 'sd', text: 's/d' })
       : el('td', { class: r.dif > 0.05 ? 'var-sube' : r.dif < -0.05 ? 'var-baja' : null, text: signo(r.dif) + ' pts' }));
     const vol = r.vol ? el('span', { class: 'badge ' + r.vol, text: { alta: 'Alta', media: 'Media', baja: 'Baja' }[r.vol] })
@@ -478,7 +484,7 @@ function pintarRanking() {
   total.appendChild(el('td', { text: '' }));
   total.appendChild(el('td', { text: fmtN(padronTotal(S.anio) || fa.reduce((a, f) => a + (f.ele || 0), 0)) }));
   fuerzas.forEach(k => total.appendChild(el('td', { class: k === S.espacio ? 'fuerza-sel' : null, text: fmt(tot.pct[k] || 0) })));
-  total.appendChild(el('td', { text: fmt(totalInd(fa, 'part')) + ' %' }));
+  total.appendChild(el('td', { text: pctTxt(totalInd(fa, 'part')) }));
   const difTot = difFuerza(tot.pct, totalesEsp(filasRef()).pct);
   total.appendChild(el('td', { text: difTot == null ? 's/d' : signo(difTot) + ' pts' }));
   total.appendChild(el('td', { text: '' }));
@@ -488,7 +494,7 @@ function pintarRanking() {
   $('#ranking-nota').textContent = `${etiqueta(S.eleccion)} · ${S.cargo}. Porcentajes sobre votos positivos. ` +
     (refKey() ? `Variación de ${NOM[S.espacio]} contra ${etiqueta(refKey())}.` : 'Sin elección de referencia para esta categoría.') +
     (vs.some(s => s.ok) ? ` Cuánto varió y cambio: generales de ${textoAnios(vs)}.` : '') +
-    ' Clic en un encabezado para ordenar; clic en una fila para abrir el circuito.';
+    (S.cargo === 'Senador Provincial' ? ' ' + AVISO_392 : '') + ' Clic en un encabezado para ordenar; clic en una fila para abrir el circuito.';
 
   EXP.mapa = {
     nombre: `ranking_${S.anio}_${S.tipo}_${S.cargo}`.replace(/\s+/g, '_'),
@@ -531,7 +537,7 @@ function pintarPartMapa() {
   const geo = D.geo;
   const vals = geo.features.map(f => porCirc[f.properties.circ]?.[ind]).filter(v => v != null);
   $('#part-mapa-tit').textContent = IND[ind].nom + ' por circuito';
-  if (!vals.length) { cont.appendChild(el('p', { class: 'nota', text: 'Sin datos.' })); $('#part-mapa-leyenda').innerHTML = ''; return; }
+  if (!vals.length) { cont.appendChild(el('p', { class: 'nota', text: esSept() ? 'Los datos de septiembre de 2025 no traen participación ni voto en blanco por circuito. Elegí Diputado Nacional en los filtros.' : 'Sin datos.' })); $('#part-mapa-leyenda').innerHTML = ''; $('#part-mapa-nota').textContent = ''; return; }
   const esc = escalaColor(vals, color('navy'));
   const W = 520, H = 440;
   const pr = proyectar(geo, W, H);
@@ -541,7 +547,7 @@ function pintarPartMapa() {
     const { fill, op } = v != null ? esc(v) : { fill: '#efebe8', op: 1 };
     const p = el('path', { d: aPath(f.geometry, pr), fill, 'fill-opacity': op, class: 'circ', tabindex: '0',
       'aria-label': `Circuito ${ci}: ${IND[ind].corto} ${fmt(v)} por ciento` });
-    conTip(p, 'Circuito ' + ci, () => [['Participación', fmt(d?.part) + ' %'], ['Voto en blanco', fmt(d?.bl) + ' %'],
+    conTip(p, 'Circuito ' + ci, () => [['Participación', pctTxt(d?.part)], ['Voto en blanco', pctTxt(d?.bl)],
       ['Votantes', fmtN(d?.vot)], ['Electores (mesas escrutadas)', fmtN(d?.ele)], ['Localidades', compoCorta(ci)]]);
     svg.appendChild(p);
     const c = centroide(f.geometry, pr);
@@ -866,7 +872,7 @@ function calcularEsc() {
 
 // ---------------------------------------------------------------- render
 function contexto() {
-  $('#filtro-contexto').textContent = `${etiqueta(S.eleccion)} · ${S.cargo}` + (refKey() ? ` · vs ${etiqueta(refKey())}` : '');
+  $('#filtro-contexto').textContent = `${etiqueta(S.eleccion)} · ${S.cargo}` + (esSept() ? ' · 7 de septiembre' : '') + (refKey() ? ` · vs ${etiqueta(refKey())}` : '');
   const seg = $('#f-modo');
   seg.classList.toggle('apagado', S.colorPor !== 'res');
   seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.modo === S.modo)));
@@ -1175,8 +1181,8 @@ function bloqueResultado(ci) {
   const g = ganadorDe(f.sp);
   caja.appendChild(el('div', { class: 'ficha-grid' },
     el('div', { class: 'ficha-dato' }, el('div', { class: 'l', text: 'Ganador' }), el('div', { class: 'v', text: `${NOM[g[0]] || g[0]} ${fmt(g[1])} %` })),
-    el('div', { class: 'ficha-dato' }, el('div', { class: 'l', text: 'Participación' }), el('div', { class: 'v', text: fmt(f.part) + ' %' })),
-    el('div', { class: 'ficha-dato' }, el('div', { class: 'l', text: 'Blancos' }), el('div', { class: 'v', text: fmt(f.bl) + ' %' })),
+    el('div', { class: 'ficha-dato' }, el('div', { class: 'l', text: 'Participación' }), el('div', { class: 'v', text: pctTxt(f.part) })),
+    el('div', { class: 'ficha-dato' }, el('div', { class: 'l', text: 'Blancos' }), el('div', { class: 'v', text: pctTxt(f.bl) })),
     el('div', { class: 'ficha-dato' }, el('div', { class: 'l', text: 'Electores' }), el('div', { class: 'v', text: fmtN(padronDe(S.anio, ci) || f.ele) }))));
   const res = el('div', { class: 'bloque' }, el('h3', { text: 'Resultado por fuerza' }));
   Object.entries(f.sp).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).forEach(([k, v]) => {
@@ -1260,7 +1266,7 @@ function pintarPaginaLocalidad(id) {
     const linea = el('p', {},
       linkCirc(p.ci),
       `: el ${fmt(p.pct, 1)} % de sus electores vota en esta localidad (${fmtN(p.ele)}). `);
-    if (f) linea.append(`En ${etiqueta(S.eleccion)}, ${S.cargo}, el circuito lo gana ${NOM[g[0]] || g[0]} con ${fmt(g[1])} %, participación ${fmt(f.part)} %.`);
+    if (f) linea.append(`En ${etiqueta(S.eleccion)}, ${S.cargo}, el circuito lo gana ${NOM[g[0]] || g[0]} con ${fmt(g[1])} %, participación ${pctTxt(f.part)}.`);
     ctx.appendChild(linea);
   });
   if (m.ele) ctx.appendChild(el('p', { class: 'nota', text: `Electores 2025 sumados en los locales de esta localidad: ${fmtN(m.ele)}.` }));
